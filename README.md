@@ -98,28 +98,42 @@ if (!result.accept) {
 
 ### P2WSH Fake Multisig Detection
 
-Identifies suspicious patterns in P2WSH witness scripts:
+Identifies suspicious patterns in P2WSH witness scripts based on analysis of [ordiknots](https://github.com/taproot-wizards/ordiknots):
+- **Exactly 20 pubkeys** - Ordiknots uses maximum capacity (instant flag)
 - Large number of pubkeys in CHECKMULTISIG (>10)
 - High ratio of fake pubkeys (prefixed 0x02/0x03 with repetitive or zero-heavy data)
+- **"444" magic prefix** in witness data (ordiknots signature)
+- **Heavy padding patterns** in last pubkey (>20 zero bytes)
 - Excessive witness script sizes
 
 **Confidence scoring:**
-- High pubkey count: Higher confidence
+- 20 pubkeys: Immediate 100% confidence (ordiknots max capacity)
+- "444" prefix in data: Immediate flag as ordiknots
+- High pubkey count (>10): Higher confidence
 - Repetitive patterns in pubkey data: Higher confidence
 - Multiple suspicious inputs: Cumulative scoring
 
+**Enhancement:** Specifically targets ordiknots image/data embedding techniques
+
 ### Chained OP_RETURN Detection
 
-Detects data embedding via chained OP_RETURN outputs:
-- Knotwork magic prefix detection (0x01bc / "444")
-- Continuation output patterns (small value outputs ~9000 sats)
+Detects data embedding via chained OP_RETURN outputs with **improved ordiknots detection**:
+- **ASCII "444" magic prefix** (0x34 0x34 0x34) - Primary ordiknots signature
+- Legacy magic prefix (0x01bc / 444 as 16-bit int) - Backward compatibility
+- **Continuation at vout=1** (~8000-11000 sats) - Specific ordiknots pattern
+- **Chunk metadata validation** - Index/total chunk pattern (≤25 chunks)
+- Generic continuation outputs (1000-15000 sats) - Broader detection
 - Oversized OP_RETURN data (>80 bytes)
-- Chunk indexing patterns
 
 **Confidence scoring:**
-- Magic prefix present: 95% confidence
-- Continuation pattern: 60% confidence
+- ASCII "444" prefix: 95% confidence (ordiknots standard)
+- Continuation at vout=1: +25 points (specific pattern)
+- Valid chunk metadata: +5 points (ordiknots format)
+- Generic continuation: +20 points (broader pattern)
+- Legacy 0x01bc prefix: 95% confidence (backward compatibility)
 - Oversized OP_RETURN: 40% confidence
+
+**Critical Fix:** Previous version checked for wrong magic prefix (0x01bc only). Now correctly detects ASCII "444" used by ordiknots.
 
 ## Custom Filters
 
@@ -251,6 +265,24 @@ node dist/comprehensive-tests.js
 - 7 positive tests (legitimate transactions that should pass)
 - 6 negative tests (spam that should be caught)
 - 4 edge case tests (borderline scenarios)
+
+### Ordiknots-Specific Tests
+
+Run tests specifically targeting ordiknots patterns (based on analysis of [taproot-wizards/ordiknots](https://github.com/taproot-wizards/ordiknots)):
+
+```bash
+npm run build
+node dist/ordiknots-tests.js
+```
+
+**Test Coverage:**
+- ASCII "444" magic prefix detection
+- 16-bit int 0x01bc magic prefix (backward compatibility)
+- Exactly 20 pubkeys (ordiknots max capacity)
+- "444" prefix embedded in P2WSH witness data
+- Continuation output at vout=1 pattern
+- Chunk metadata validation
+- High-entropy legitimate multisig (should pass)
 
 ### Documentation
 

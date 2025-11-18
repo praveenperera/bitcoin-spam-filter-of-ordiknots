@@ -46,12 +46,15 @@ export class P2WSHFakeMultisigDetector {
   }
 
   private static analyzeWitnessScript(script: Buffer): any {
-    const result = {
+    const result: any = {
       isSuspicious: false,
       pubkeyCount: 0,
       fakePubkeyCount: 0,
       hasCheckmultisig: false,
-      scriptSize: script.length
+      scriptSize: script.length,
+      isExactly20Pubkeys: false,      // Ordiknots signature
+      has444Prefix: false,             // Ordiknots signature
+      hasPaddingPattern: false         // Heavy padding in last pubkey
     };
 
     if (script.length === 0) return result;
@@ -66,7 +69,7 @@ export class P2WSHFakeMultisigDetector {
 
     while (i < script.length - 2) {
       const opcode = script[i];
-      
+
       if (opcode === 0x21) {
         const pubkey = script.slice(i + 1, i + 34);
         pubkeys.push(pubkey);
@@ -81,6 +84,31 @@ export class P2WSHFakeMultisigDetector {
     }
 
     result.pubkeyCount = pubkeys.length;
+
+    // Ordiknots ALWAYS uses exactly 20 pubkeys (max capacity)
+    if (result.pubkeyCount === 20) {
+      result.isExactly20Pubkeys = true;
+      result.isSuspicious = true;  // 20 pubkeys is extremely suspicious
+    }
+
+    // Check for "444" prefix in concatenated pubkey data
+    if (pubkeys.length > 0) {
+      const flatData = Buffer.concat(pubkeys.map(pk => pk.slice(1))); // Skip prefix bytes
+      const dataStr = flatData.toString('ascii', 0, Math.min(flatData.length, 100));
+      if (dataStr.includes('444')) {
+        result.has444Prefix = true;
+        result.isSuspicious = true;
+      }
+    }
+
+    // Check last pubkey for padding (ordiknots pads with zeros)
+    if (pubkeys.length > 0) {
+      const lastPubkey = pubkeys[pubkeys.length - 1].slice(1); // Skip prefix
+      const zeroCount = lastPubkey.filter(b => b === 0).length;
+      if (zeroCount > 20) {  // Heavy padding (>62% zeros)
+        result.hasPaddingPattern = true;
+      }
+    }
 
     for (const pubkey of pubkeys) {
       if (pubkey.length === 33) {
