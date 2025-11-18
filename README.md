@@ -236,14 +236,42 @@ To use this filter with a Bitcoin node's mempool policy:
 3. Reject transactions with scores above threshold
 4. Optionally: Integrate via `testmempoolaccept` RPC call
 
+## Testing & Documentation
+
+### Comprehensive Test Suite
+
+Run the full test suite including positive, negative, and edge cases:
+
+```bash
+npm run build
+node dist/comprehensive-tests.js
+```
+
+**Test Coverage:**
+- 7 positive tests (legitimate transactions that should pass)
+- 6 negative tests (spam that should be caught)
+- 4 edge case tests (borderline scenarios)
+
+### Documentation
+
+**Detailed Analysis:**
+- **[False Positive Analysis](docs/FALSE_POSITIVE_ANALYSIS.md)** - Statistical analysis of false positive risk (< 0.5%)
+- **[Test Results](docs/TEST_RESULTS.md)** - Comprehensive test results and findings
+- **[Entropy Detection Enhancement](docs/FALSE_POSITIVE_ANALYSIS.md#entropy-detection-enhancement)** - Proposed improvements using Shannon entropy
+
+**Key Findings:**
+- Successfully caught real JPEG inscription transaction
+- False positive rate < 0.5% at default threshold (80)
+- Recommended enhancement: Add Shannon entropy calculation for improved accuracy
+
 ## Contributing
 
 To add new detection techniques:
 
 1. Create a new detector in `src/detectors/`
 2. Implement the `detect(tx: ParsedTransaction): DetectionResult` interface
-3. Add tests in `src/test.ts`
-4. Update documentation
+3. Add tests in `src/comprehensive-tests.ts`
+4. Update documentation in `docs/`
 
 ## License
 
